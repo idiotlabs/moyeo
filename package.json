@@ -1,0 +1,1 @@
+{"name":"moyeo","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test tests/codec.test.mjs"},"devDependencies":{"@fontsource/gowun-dodum":"^5","@fontsource/jua":"^5","esbuild":"^0.28","qrcode-generator":"^2.0.4"}}
