@@ -52,7 +52,7 @@ form .main{width:100%}
 
 .picks{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 16px}
 .picks button{background:var(--paper);color:var(--ink);font-size:22px;min-height:66px;border-radius:33px;padding:8px}
-.picks button:disabled{background:none;color:var(--soft);border:2px dashed var(--soft);cursor:default}
+.picks .here{background:none;color:var(--soft);border:2px dashed var(--soft)}
 .picks small{font:15px "Gowun Dodum",sans-serif;margin-left:6px}
 .qr{background:#fff;display:grid;place-items:center;aspect-ratio:1;border-radius:6px;margin:6px 0 18px}
 .qr canvas{display:block}

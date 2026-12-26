@@ -171,11 +171,12 @@ function join({ mask, start, opened: shown }) {
 
 function pick() {
   redraw = pick;
-  show('pick', picture(orderOf(session)), heading(t.who), h('p', { className: 'lead' }, t.whoHint),
+  show('pick', picture(orderOf(session)), heading(t.who), h('p', { className: 'lead' }, t.whoHint, session.mask ? ' ' + t.whoBack : ''),
     h('div', { className: 'picks' }, env.names.map((n, i) => {
       const here = session.mask & (1 << i);
-      return h('button', { type: 'button', disabled: !!here, onclick: () => {
-        session.me = i; session.mask |= 1 << i; session.order.push(i); save();
+      // 카카오톡에서 이름을 고른 사람도 카메라로 찍으면 기본 브라우저가 열려 기록이 없다. 이미 온 이름도 고르게 하되 사람 수는 늘리지 않는다.
+      return h('button', { type: 'button', className: here ? 'here' : '', onclick: () => {
+        session.me = i; session.back = !!here; if (!here) { session.mask |= 1 << i; session.order.push(i); } save();
         isOpen(env, session.mask) ? ready() : pass();
       } }, n, here ? h('small', {}, t.taken) : null);
     })),
@@ -203,7 +204,8 @@ function pass() {
   const missing = missingNames(), [box, draw] = qrBox();
   show('pass', heading(t.qrHead(missing.length)), h('p', { className: 'lead' }, t.qrHint), box,
     h('p', { className: 'iam' }, t.iam(env.names[session.me]), button(t.repick, () => {
-      session.mask &= ~(1 << session.me); session.order = session.order.filter(i => i !== session.me); session.me = null; save(); pick();
+      if (!session.back) { session.mask &= ~(1 << session.me); session.order = session.order.filter(i => i !== session.me); }
+      session.me = null; save(); pick();
     }, 'plain')),
     h('p', {}, t.left(missing)), h('p', { className: 'quiet' }, `${t.qrDone} ${missing.length < env.names.length - 1 ? t.qrSplit : ''}`),
     h('div', { className: 'actions' },

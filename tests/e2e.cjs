@@ -35,7 +35,7 @@ const assert = require('node:assert/strict'), [, , URL_, OUT, ENGINE] = process.
   let holder = A;
   for (const n of NAMES.slice(1)) {
     const p = await phone(); await p.goto(await scan(holder)); await view(p, 'pick'); if (n === '서연') await shot(p, '4-pick');
-    assert.equal(await p.locator('.picks button:disabled').count(), NAMES.indexOf(n)); await p.click(`.picks >> text=${n}`); holder = p;
+    assert.equal(await p.locator('.picks .here').count(), NAMES.indexOf(n)); await p.click(`.picks >> text=${n}`); holder = p;
   }
   await view(holder, 'ready'); await shot(holder, '5-ready'); await holder.click('text=봉투 열기'); await view(holder, 'opened');
   await holder.waitForTimeout(1500); await shot(holder, '6-opened'); assert.equal(await holder.textContent('.note'), NOTE);
@@ -80,12 +80,25 @@ const assert = require('node:assert/strict'), [, , URL_, OUT, ENGINE] = process.
     // 마지막 폰이 새로고침돼도 자기 폰에서 연다
     const P = await phone(), Q = await phone(), l = await make(P, ['민지', '준호'], NOTE); await P.click('text=지금 다 모였어요'); await P.click('.picks >> text=준호'); await view(P, 'pass');
     // 이름을 잘못 골랐으면 되돌린다
-    await P.click('text=이름 다시 고르기'); await view(P, 'pick'); assert.equal(await P.locator('.picks button:disabled').count(), 0); await P.click('.picks >> text=민지'); await view(P, 'pass');
+    await P.click('text=이름 다시 고르기'); await view(P, 'pick'); assert.equal(await P.locator('.picks .here').count(), 0); await P.click('.picks >> text=민지'); await view(P, 'pass');
     await Q.goto(await scan(P)); await Q.click('.picks >> text=준호'); await view(Q, 'ready'); await Q.reload(); await view(Q, 'sealed'); await Q.click('text=지금 다 모였어요'); await view(Q, 'ready');
     // 집에서 미리 눌러 본 폰으로 2시간 59분 뒤 시작해도 시간이 새로 잡힌다
     const T = Date.now(), R = await phone(), U = await phone(); await R.goto(l); await R.click('text=지금 다 모였어요'); await R.click('.picks >> text=민지'); await view(R, 'pass');
     await R.clock.setFixedTime(T + 179 * 60e3); await R.reload(); await R.click('text=지금 다 모였어요'); await view(R, 'pass'); await U.clock.setFixedTime(T + 181 * 60e3 - 100e3); await U.goto(await scan(R)); await view(U, 'pick');
     const kept = await U.evaluate(() => Object.entries(localStorage).filter(([k]) => /^moyeo:(?!lang|made)/.test(k)).map(([, v]) => JSON.parse(v).start)[0]); assert.ok(kept > T + 178 * 60e3, '시작 시각이 옛것');
+  },
+  '되찍기': async () => {
+    // 카카오톡에서 이름을 고른 민지가 준호 QR 을 되찍으면 기록 없는 기본 브라우저가 열린다. 내 이름을 다시 골라 이어 갈 수 있다
+    const K = await phone(), J = await phone(); await make(K, ['민지', '준호', '서연'], NOTE); await K.click('text=지금 다 모였어요'); await K.click('.picks >> text=민지'); await view(K, 'pass');
+    await J.goto(await scan(K)); await J.click('.picks >> text=준호'); await view(J, 'pass');
+    const M = await phone(); await M.goto(await scan(J)); await view(M, 'pick'); assert.match(await M.textContent('.lead'), /이미 찍었다면/); await shot(M, '14-rescan');
+    // 남의 이름을 잘못 눌러도 사람 수가 늘거나 줄지 않는다
+    await M.click('.picks >> text=준호'); await view(M, 'pass'); assert.match(await M.textContent('h1'), /1명/); await M.click('text=이름 다시 고르기'); await view(M, 'pick'); assert.equal(await M.locator('.picks .here').count(), 2);
+    await M.click('.picks >> text=민지'); await view(M, 'pass'); assert.match(await M.textContent('h1'), /1명/); assert.match(await M.textContent('.iam'), /민지/);
+    await M.reload(); await M.click('text=지금 다 모였어요'); await view(M, 'pass'); assert.match(await M.textContent('h1'), /1명/);
+    const Y = await phone(); await Y.goto(await scan(M)); await Y.click('.picks >> text=서연'); await view(Y, 'ready'); await Y.click('text=봉투 열기'); assert.equal(await Y.textContent('.note'), NOTE);
+    // 아직 안 찍은 이름은 여전히 되돌리면 빠진다
+    await K.click('text=이름 다시 고르기'); await view(K, 'pick'); assert.equal(await K.locator('.picks .here').count(), 0);
   },
   '만들기 칸': async () => {
     const M = await phone(); await M.goto(URL_); assert.equal(await M.isChecked('.check input'), false); const err = async re => { await M.click('form .main'); assert.match(await M.textContent('.error'), re); }, name = (i, v) => M.locator('.names input').nth(i).fill(v);
