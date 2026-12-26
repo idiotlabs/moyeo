@@ -70,7 +70,12 @@ function mix(bytes, salt) {
 
 export const clean = s => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
 
-export function pack({ names, note, spare = false, now = Date.now(), salt = crypto.getRandomValues(new Uint8Array(1))[0] }) {
+// 메신저는 링크 끝의 - 를 문장부호로 보고 떼기도 한다(Android 기본 규칙). 끝 글자가 - _ 면 다른 salt 로 다시 만든다.
+export function pack(e) {
+  const salt = e.salt ?? crypto.getRandomValues(new Uint8Array(1))[0];
+  for (let i = 0; ; i++) { const code = seal({ ...e, salt: (salt + i) & 255 }); if (i === 255 || !/[-_]$/.test(code)) return code; }
+}
+function seal({ names, note, spare = false, now = Date.now(), salt }) {
   const day = localDay(now);
   const body = [day >> 8, day & 255, (names.length << 1) | (spare ? 1 : 0)];
   for (const n of names) { const e = encodeText(n); body.push(e.length, ...e); }

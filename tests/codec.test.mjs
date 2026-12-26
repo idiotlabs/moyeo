@@ -15,3 +15,5 @@ test('보여 주기 QR 은 열 수 있는 봉투만', () => { const now = Date.n
 test('글자 수는 보이는 대로, 용량 한도', () => { assert.equal(c.length('👨‍👩‍👧‍👦가'), 2); assert.ok(c.fits('Christopher', 12, 30)); assert.ok(!c.fits('👨‍👩‍👧‍👦'.repeat(3), 12, 30)); });
 test('날짜', () => { const now = Date.UTC(2026, 11, 26, 5); const e = c.unpack(c.pack({ ...base, now })); assert.equal(c.daysSince(e, now), 0); assert.equal(c.daysSince(e, now + 37 * 864e5), 37); });
 test('가장 긴 봉투도 QR 에 들어갈 길이', () => { const e = c.unpack(c.pack({ names: Array(8).fill('가나다라마바사아자차카타'), note: '힣'.repeat(100) })); const url = 'https://idiotlabs.github.io/moyeo/#p=' + c.makePass(e, 255, Date.now()); console.log('max url', url.length); assert.ok(url.length < 800); });
+
+test('링크가 메신저가 떼어 낼 글자로 끝나지 않음', () => { for (let n = 1; n <= 12; n++) for (let salt = 0; salt < 256; salt++) { const note = '가나다라마바사아자차카타'.slice(0, n), code = c.pack({ ...base, note, salt }); assert.match(code, /[A-Za-z0-9]$/); assert.equal(c.unpack(code).note, note); } });
