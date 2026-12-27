@@ -8,9 +8,10 @@ An envelope for your group chat. Write something, name 2 to 8 people, drop the l
 
 ## How it works
 
-- No server, no accounts, no analytics, no cookies. The whole envelope is packed into the part of the link after `#`, which browsers do not send to the host.
+- No accounts, no cookies, and no server that sees an envelope. The whole envelope is packed into the part of the link after `#`, which browsers do not send to the host.
 - It is an envelope, not a safe. The text is scrambled, not encrypted. Anyone willing to read this code can open one early, and the page says so.
 - Each QR carries who has joined so far. A code is accepted for 90 seconds, and a gathering has to finish within 3 hours.
+- The live site adds one to a daily count when someone visits, receives, seals or opens an envelope. The request says which of the four happened. It carries no note, name, link or ID.
 - Progress and language choice stay in the browser's local storage.
 
 ## Develop

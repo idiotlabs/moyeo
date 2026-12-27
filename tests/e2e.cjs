@@ -1,4 +1,5 @@
 // 폰 4대 역할의 독립 브라우저로 봉투를 만들고, 화면의 QR 을 실제로 해독해 이어 찍는다.
+// ONLY=<묶음 이름> 하나만 · JOBS=<동시에 돌릴 묶음 수>
 // NODE_PATH=<playwright-core·jsqr·pngjs 가 있는 node_modules> node tests/e2e.cjs <주소> <캡처 폴더> [webkit]
 const { chromium, webkit } = require('playwright-core'), jsQR = require('jsqr'), { PNG } = require('pngjs');
 const assert = require('node:assert/strict'), [, , URL_, OUT, ENGINE] = process.argv;
@@ -100,6 +101,24 @@ const assert = require('node:assert/strict'), [, , URL_, OUT, ENGINE] = process.
     // 아직 안 찍은 이름은 여전히 되돌리면 빠진다
     await K.click('text=이름 다시 고르기'); await view(K, 'pick'); assert.equal(await K.locator('.picks .here').count(), 0);
   },
+  '횟수 세기': async () => {
+    // 라이브 주소인 것처럼 열고 횟수 요청을 가로챈다(진짜 서버로는 가지 않는다)
+    const HOME = 'https://idiotlabs.github.io/moyeo/', sent = [];
+    const live = async () => {
+      const c = await b.newContext({ viewport: { width: 375, height: 740 }, deviceScaleFactor: 2, locale: 'ko-KR' }), p = await c.newPage(); p.setDefaultTimeout(12000);
+      await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+      if (URL_ !== HOME) await c.route(HOME + '**', async r => r.fulfill({ response: await r.fetch({ url: URL_ + r.request().url().slice(HOME.length).split('#')[0] }) }));
+      await c.route('https://idiotlabs.kr/**', r => { const q = r.request(); sent.push(`${q.method()} ${q.url()}`); if (q.postData() || q.headers().referer || q.headers().cookie) problems.push('횟수 요청에 딴 것이 실림'); return r.fulfill({ status: 204 }); });
+      p.on('pageerror', e => problems.push(String(e))); p.on('console', m => m.type() === 'error' && problems.push(m.text())); return p;
+    };
+    const got = async (...want) => { for (let i = 0; i < 40 && sent.length < want.length; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 200)); assert.deepEqual(sent.splice(0), want.map(e => 'POST https://idiotlabs.kr/api/moyeo/' + e)); };
+    const A = await live(); await A.goto(HOME); await view(A, 'make'); await got('visit'); await A.reload(); await view(A, 'make'); await got();
+    await A.fill('#note', NOTE); await A.locator('.names input').nth(0).fill('민지'); await A.locator('.names input').nth(1).fill('준호'); await A.click('form .main'); await view(A, 'sealed'); await got('made'); await A.reload(); await view(A, 'sealed'); await got();
+    const B = await live(); await B.goto(A.url()); await view(B, 'sealed'); await got('link'); await B.reload(); await view(B, 'sealed'); await got();
+    await A.click('text=지금 다 모였어요'); await A.click('.picks >> text=민지'); await view(A, 'pass'); await B.goto(await scan(A)); await B.click('.picks >> text=준호'); await view(B, 'ready'); await got(); await B.click('text=봉투 열기'); await view(B, 'opened'); await got('opened');
+    await B.click('text=다른 폰에서도 보기'); await B.waitForTimeout(300); const C = await live(); await C.goto(await scan(B)); await C.click('text=봉투 열기'); await view(C, 'opened'); await got();
+    const D = await live(); await D.goto(HOME + '#nocount'); await view(D, 'make'); assert.match(await D.textContent('#toast'), /빼요/); assert.ok(!D.url().includes('nocount')); await D.reload(); await D.goto(A.url()); await view(D, 'sealed'); await got();
+  },
   '만들기 칸': async () => {
     const M = await phone(); await M.goto(URL_); assert.equal(await M.isChecked('.check input'), false); const err = async re => { await M.click('form .main'); assert.match(await M.textContent('.error'), re); }, name = (i, v) => M.locator('.names input').nth(i).fill(v);
     await M.fill('#note', '힣'.repeat(101)); await err(/100자까지/); await M.fill('#note', NOTE); await name(1, '준호'); await err(/내 이름/); await name(0, 'Christopher'); await name(2, 'Bartholomew-Jones'); await err(/12자까지/); await name(2, '준호'); await err(/겹쳐요/); await name(2, '👨‍👩‍👧‍👦');
@@ -109,6 +128,7 @@ const assert = require('node:assert/strict'), [, , URL_, OUT, ENGINE] = process.
     await M.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(1); document.execCommand = () => false; }); await M.click('text=링크 복사'); await M.waitForSelector('.byhand'); assert.match(await M.inputValue('.byhand'), /#e=/);
   },
   };
-  await Promise.all(Object.entries(parts).map(async ([n, run]) => { const t = Date.now(); try { await run(); console.log('통과', n, ((Date.now() - t) / 1000).toFixed(1) + '초'); } catch (e) { problems.push(`${n}: ${e.message.split('\n')[0]} ${e.stack.match(/e2e\.cjs:\d+/g)?.pop()}`); } }));
+  const queue = Object.entries(parts).filter(([n]) => !process.env.ONLY || n === process.env.ONLY), one = async ([n, run]) => { const t = Date.now(); try { await run(); console.log('통과', n, ((Date.now() - t) / 1000).toFixed(1) + '초'); } catch (e) { problems.push(`${n}: ${e.message.split('\n').slice(0, process.env.ONLY ? 20 : 1).join(' ')} ${e.stack.match(/e2e\.cjs:\d+/g)?.pop()}`); } };
+  await Promise.all(Array.from({ length: +process.env.JOBS || queue.length }, async () => { while (queue.length) await one(queue.shift()); }));
   await b.close(); console.log('캡처', shots.length, '외부 접속', [...outside], '문제', problems); if (problems.length || outside.size) process.exit(1); console.log('통과');
 })().catch(e => { console.error(e); process.exit(1); });

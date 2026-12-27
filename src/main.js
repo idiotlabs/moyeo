@@ -17,6 +17,19 @@ const keepDraft = () => { try { sessionStorage.setItem('moyeo:draft', JSON.strin
 let draft = blank();
 try { draft = { ...draft, ...JSON.parse(sessionStorage.getItem('moyeo:draft')) }; } catch { /* 저장 막힘 */ }
 
+// 몇 번 쓰였는지 횟수만 센다. 보내는 것은 아래 네 낱말 중 하나뿐이고 쪽지·이름·링크는 보내지 않는다.
+// visit = 만들기 화면 · link = 받은 봉투 · made = 봉함 · opened = 끝까지 모여 엶. 시험 브라우저와 #nocount 를 연 브라우저는 뺀다.
+function beacon(event) {
+  if (base !== HOME || navigator.webdriver || store.get('nocount')) return;
+  try { fetch('https://idiotlabs.kr/api/moyeo/' + event, { method: 'POST', mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true }).catch(() => {}); } catch { /* 못 세도 그만 */ }
+}
+const tallied = new Set();
+const once = (event, key) => { // 같은 탭에서 새로고침한 것은 다시 세지 않는다
+  const k = 'moyeo:t:' + key;
+  try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch { if (tallied.has(k)) return; tallied.add(k); }
+  beacon(event);
+};
+
 const h = (tag, props = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -112,7 +125,7 @@ function make() {
     if (problem) return (at == null ? note : list.querySelectorAll('input')[at]).focus();
     env = unpack(pack({ names, note: text, spare: draft.spare && names.length > 2 }));
     history.pushState(null, '', '#e=' + env.code);
-    store.set('made:' + env.id, 1); draft = blank(); keepDraft();
+    store.set('made:' + env.id, 1); beacon('made'); draft = blank(); keepDraft();
     sealed(true);
   };
   show('make',
@@ -220,7 +233,7 @@ function ready() {
   redraw = ready;
   const away = missingNames()[0];
   show('ready', picture(orderOf(session)), heading(away ? t.readyShort(away) : t.ready),
-    h('div', { className: 'actions' }, button(t.open, () => { session.done = Date.now(); save(); opened(true); }, 'main'),
+    h('div', { className: 'actions' }, button(t.open, () => { if (session.me != null) beacon('opened'); session.done = Date.now(); save(); opened(true); }, 'main'),
       away && session.me != null && button(t.stop, () => { session.skip = false; save(); pass(); }, 'plain')));
 }
 
@@ -273,10 +286,11 @@ function trouble(kind) {
 
 function route() {
   env = null; session = null;
+  if (location.hash === '#nocount') { store.set('nocount', 1); history.replaceState(null, '', location.pathname); toast(t.nocount); return make(); }
   const m = location.hash.match(/^#([ep])=(.+)$/);
-  if (!m) return location.hash.length > 1 ? trouble('broken') : make();
+  if (!m) { if (location.hash.length > 1) return trouble('broken'); once('visit', 'home'); return make(); }
   const text = m[2].split(/[^\w.-]/)[0];
-  if (m[1] === 'e') { env = unpack(text); return env ? sealed(false) : trouble('broken'); }
+  if (m[1] === 'e') { env = unpack(text); if (!env) return trouble('broken'); if (!store.get('made:' + env.id)) once('link', env.id); return sealed(false); }
   const p = readPass(text); env = p.env || null;
   if (env) history.replaceState(null, '', '#e=' + env.code);
   p.error ? trouble(p.error) : join(p);
